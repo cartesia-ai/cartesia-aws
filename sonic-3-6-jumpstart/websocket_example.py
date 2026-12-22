@@ -94,21 +94,17 @@ async def main(endpoint_name: str, region: str, output_file: str) -> None:
                 "transcript": sentence,
                 # true: more text is coming. false on the last message ends the context.
                 "continue": index < len(SENTENCES) - 1,
+                # Every message names the voice and the output format.
+                "voice": {"mode": "id", "id": VOICE_ID},
+                "output_format": {
+                    "container": "raw",
+                    "encoding": "pcm_s16le",
+                    "sample_rate": SAMPLE_RATE,
+                },
             }
             if index == 0:
-                # The first message of a context sets the voice and the output format.
-                message.update(
-                    {
-                        "language": "en",
-                        "voice": {"mode": "id", "id": VOICE_ID},
-                        "output_format": {
-                            "container": "raw",
-                            "encoding": "pcm_s16le",
-                            "sample_rate": SAMPLE_RATE,
-                        },
-                        "add_timestamps": True,
-                    }
-                )
+                # The first message of a context also sets its language and timestamps.
+                message.update({"language": "en", "add_timestamps": True})
             await send(stream, message)
             await asyncio.sleep(0.2)  # stand-in for waiting on the next piece of text
 

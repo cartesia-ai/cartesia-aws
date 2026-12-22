@@ -22,18 +22,24 @@ The response streaming endpoint takes in a JSON object as the input that specifi
 
 | **Parameter** | **Description** | **Type** | **Required** |
 |---------------|-----------------|-----------|---------------|
-| **context_id** | A unique ID provided by the client to identify the request. It can be any string value and helps with tracking or debugging. | `string` | ✅ Yes |
-| **transcript** | The text that will be converted into speech. You can include additional controls (e.g., emotion, speed, volume) as supported by Sonic 3.6 models: https://docs.cartesia.ai/build-with-cartesia/sonic-3/volume-speed-emotion | `string` | ✅ Yes |
+| **context_id** | A unique ID provided by the client to identify the request. It can be any string value and helps with tracking or debugging. | `string` | ❌ No |
+| **model_id** | The model to use. If you send it, it must name the model the endpoint serves, such as `sonic-3.6`. Any other value returns a 400. | `string` | ❌ No |
+| **transcript** | The text that will be converted into speech. You can include additional controls (e.g., emotion, speed, volume) as supported by Sonic 3.6 models: https://docs.cartesia.ai/build-with-cartesia/sonic-3/volume-speed-emotion. A transcript that is empty, only whitespace, or only punctuation returns a 400. | `string` | ✅ Yes |
 | **language** | The language code of the transcript text. Supported codes include: <br> `ar`, `bg`, `bn`, `cs`, `da`, `de`, `el`, `en`, `es`, `fi`, `fr`, `gu`, `he`, `hi`, `hr`, `hu`, `id`, `it`, `ja`, `ka`, `kn`, `ko`, `ml`, `mr`, `ms`, `nl`, `no`, `pa`, `pl`, `pt`, `ro`, `ru`, `sk`, `sv`, `ta`, `te`, `th`, `tl`, `tr`, `uk`, `vi`, `zh`, `en-US`, `de-DE`, `es-MX`, `fr-FR`, `hi-IN`, `it-IT`, `ja-JP`, `nl-NL`, `pt-BR` | `string` | ❌ No |
-| **output_format** | Must match the `raw` option from the Cartesia TTS SSE API: https://docs.cartesia.ai/api-reference/tts/sse#body-output-format. Only `raw` is supported. | `string` | ✅ Yes |
+| **locale** | An alternative to `language` that accepts the same codes. Send one or the other, not both. | `string` | ❌ No |
+| **accent** | An accent catalog ID, such as `standard-italian`. A display name such as `Standard Italian` returns a 400 with the ID to use. Retired IDs map to the current ID. | `string` | ❌ No |
+| **normalization** | How the text is normalized before it is spoken: `auto` (the default), `off`, or a language or locale code such as `en-IN`: https://docs.cartesia.ai/build-with-cartesia/capability-guides/text-normalization | `string` | ❌ No |
+| **output_format** | Must match the `raw` option from the Cartesia TTS SSE API: https://docs.cartesia.ai/api-reference/tts/sse#body-output-format. Only `raw` is supported. | `object` | ✅ Yes |
 | **voice** | Matches the `voice` field from the Cartesia TTS SSE API: https://docs.cartesia.ai/api-reference/tts/sse#body-voice. Only **mode = `id`** is supported. Example: `{ "mode": "id", "id": "voice_123" }` | `object` | ✅ Yes |
-| **generation_config** | Optional configuration object matching the API schema: https://docs.cartesia.ai/api-reference/tts/sse#body-generation-config | `object` | ❌ No |
+| **generation_config** | Optional configuration object matching the API schema: https://docs.cartesia.ai/api-reference/tts/sse#body-generation-config. `speed` must be between 0.6 and 1.5, and `volume` between 0.5 and 2.0. | `object` | ❌ No |
 | **add_timestamps** | Whether to include word-level timestamps in the output: https://docs.cartesia.ai/api-reference/tts/sse#body-add-timestamps | `boolean` | ❌ No |
-| **add_phoneme_timestamps** | Whether to include phoneme-level timestamps in the output: https://docs.cartesia.ai/api-reference/tts/sse#body-add-phoneme-timestamps | `boolean` | ❌ No |
-| **use_normalized_timestamps** | Whether timestamps should be normalized (0–1 range): https://docs.cartesia.ai/api-reference/tts/sse#body-use-normalized-timestamps | `boolean` | ❌ No |
+| **add_phoneme_timestamps** | Whether to include phoneme-level timestamps in the output: https://docs.cartesia.ai/api-reference/tts/sse#body-add-phoneme-timestamps. Not supported for `ar`, `he`, `th` or `tl`; requesting them for those languages returns a 400. | `boolean` | ❌ No |
+| **use_normalized_timestamps** | Whether word timestamps refer to the normalized text the model spoke (`three`, `five dollars`) rather than the text you sent (`3`, `$5`). Defaults to `false`: https://docs.cartesia.ai/api-reference/tts/sse#body-use-normalized-timestamps | `boolean` | ❌ No |
 | **pronunciation_map** | A dictionary mapping words or phrases to plain-text pronunciations: https://docs.cartesia.ai/build-with-cartesia/capability-guides/custom-pronunciations. Maximum total size: 16KB (sum of all key and value bytes in UTF-8). See [Pronunciation Dictionary](#pronunciation-dictionary) for details and examples. | `object` | ❌ No |
 | **include_history** | Return a continuation token in the final done event. Defaults to false. See [Continuations](#continuations). | `boolean` | ❌ No |
 | **history** | Token from the previous response, passed unchanged to continue speech with the same model and voice. | `string` | ❌ No |
+
+Any other field returns a 400, including top-level `speed`, `duration`, `save`, `pronunciation_dict_id`, and `pronunciation_dict_ids`. Use `generation_config.speed` and `pronunciation_map` instead.
 
 
 
@@ -78,7 +84,7 @@ The `pronunciation_map` parameter lets you override how specific words are spoke
 
 ### Data Sample
 
-```
+```json
 {
     "context_id": "0",
     "transcript": "The detective burst through the door. 'We've got maybe five minutes before they realize we're here, so listen carefully and listen well: <speed ratio='1.5'/> the artifact is hidden beneath the old courthouse, exactly three feet below the cornerstone, and <volume ratio='0.5'/>whatever you do, DO NOT touch it with your bare hands!' She paused, catching her breath. 'Now... here's the important part... <speed ratio='0.6'/>you need to... very slowly... very carefully... wrap it in the copper wire first... then the silk cloth... then seal it in the lead box.' <volume ratio='2.0'/> Footsteps echoed in the hallway. 'GO GO GO! They're coming up the stairs RIGHT NOW!'",
@@ -87,11 +93,11 @@ The `pronunciation_map` parameter lets you override how specific words are spoke
         "container": "raw",
         "sample_rate": 44100,
         "encoding": "pcm_s16le"
-    }
-    "voice_id": {
+    },
+    "voice": {
         "mode": "id",
         "id": "bf0a246a-8642-498a-9950-80c35e9276b5"
-    },
+    }
 }
 ```
 
@@ -203,15 +209,25 @@ To track usage yourself, add up `characters_billed` across your requests and div
 
 ### Error Handling
 
-If an error occurs during the generation type, Sagemaker will send back the error as a [Model Error](https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_runtime_InvokeEndpoint.html#API_runtime_InvokeEndpoint_ResponseElements:~:text=Status%20Code%3A%20500-,ModelError,-Model%20(owned%20by)). To handle the error, you may inspect the `OriginalStatusCode` field of the error object (See examples for error handling in python).
+If a request fails before the stream opens, Sagemaker will send back the error as a [Model Error](https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_runtime_InvokeEndpoint.html#API_runtime_InvokeEndpoint_ResponseElements:~:text=Status%20Code%3A%20500-,ModelError,-Model%20(owned%20by)). To handle the error, you may inspect the `OriginalStatusCode` field of the error object (See examples for error handling in python). If it fails after the stream opens, you receive an [in-stream error](#in-stream-errors) instead.
 
 #### 400 Errors
 
-A 400 error indicates that your input is not of the correct format. You may see more details in the `Message` field.
+A 400 error indicates that your request is invalid, for example an unsupported or misspelled field, or a value outside the limits in [Input Parameters](#input-parameters). The `Message` field says which field and why.
 
 #### 429 Errors
 
 A 429 error indicates that the model container you are hitting does not have capacity to serve requests at the point. Our models serve at most 4 concurrent generation requests at a time. If you are running multiple inference container replicas, we suggest that you use load-aware routing in sagemaker by configuring the parameters `RoutingConfig` inside the `ProductionVariants` configuration, Set it to `LEAST_OUTSTANDING_REQUESTS` for optimal load distribution.
+
+#### In-Stream Errors
+
+An error after the stream opens arrives as an event with `type` set to `"error"`. Its `error` field describes the failure, and its `status_code` tells you what went wrong:
+
+| **status_code** | **Meaning** |
+|-----------------|-------------|
+| `400` | The request is invalid |
+| `500` | Internal failure |
+| `503` | The service is temporarily unavailable. Retry the request. |
 
 ### Container Logs
 
