@@ -213,7 +213,13 @@ If a request fails before the stream opens, Sagemaker will send back the error a
 
 #### 400 Errors
 
-A 400 error indicates that your request is invalid, for example an unsupported or misspelled field, or a value outside the limits in [Input Parameters](#input-parameters). The `Message` field says which field and why.
+A 400 error indicates that your request is invalid, for example an unsupported or misspelled field, or a value outside the limits in [Input Parameters](#input-parameters). The response body is in the error's `OriginalMessage` field. When a field fails validation, each entry of `detail` names the field in `loc` and the reason in `msg`:
+
+```json
+{"message": "Invalid request", "detail": [{"loc": ["body", "duration"], "msg": "Extra inputs are not permitted", "type": "extra_forbidden"}]}
+```
+
+Branch on the status code and `loc`, not on the text of `message` or `msg`, which can change.
 
 #### 429 Errors
 
