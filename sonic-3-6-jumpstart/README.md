@@ -205,7 +205,7 @@ response = sagemaker_runtime.invoke_endpoint_with_response_stream(...)
 json.loads(response["CustomAttributes"])  # {"characters_billed": 12, "model_id": "sonic-3.6"}
 ```
 
-To track usage yourself, add up `characters_billed` across your requests and divide by 1,000. On the WebSocket API the count arrives in usage events instead; see [Usage and Billing](./WEBSOCKET.md#usage-and-billing) in the WebSocket guide.
+To track usage yourself, add up `characters_billed` across your requests. To compare against your AWS Marketplace bill, divide by 1,000 to get inference units. On the WebSocket API the count arrives in usage events instead; see [Usage and Billing](./WEBSOCKET.md#usage-and-billing) in the WebSocket guide.
 
 ### Error Handling
 

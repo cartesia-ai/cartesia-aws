@@ -306,7 +306,7 @@ A context that sends two messages, with a flush after the first, produces the fo
 
 The endpoint bills by character at the same rate as the response streaming endpoint (see [Usage and Billing](./README.md#usage-and-billing) in the README). One inference unit is 1,000 characters, and units are fractional, so 112 characters is 0.112 units.
 
-To track usage yourself, add up `characters_billed` across the [usage events](#usage-event) you receive and divide by 1,000:
+To track usage yourself, add up `characters_billed` across the [usage events](#usage-event) you receive. To compare against your AWS Marketplace bill, divide by 1,000 to get inference units:
 
 ```python
 characters_billed = 0
