@@ -84,11 +84,11 @@ A context ends when one of the following happens. In each case you receive a [do
 - You send a message with `"cancel": true`. Generation stops.
 - The context has no text left to speak and receives none for a few seconds.
 
-After a context ends, a message with the same `context_id` starts a new context.
+After a context ends, a message with the same `context_id` starts a new context. Like any first message it must carry text, so an empty `transcript` on a context that has ended returns a 400.
 
 ### Input Summary
 
-Each message is a JSON object. The first message of a context specifies the transcript, voice, language, and output format, as on the response streaming endpoint. Later messages on the same context only need the `context_id`, the next piece of `transcript`, and `continue`.
+Each message is a JSON object. The first message of a context specifies the transcript, voice, language, and output format, as on the response streaming endpoint. Later messages on the same context send the `context_id`, the next piece of `transcript`, `continue`, and the same `voice` and `output_format` again. Only a cancel message leaves `voice` and `output_format` out.
 
 ### Input Parameters
 
@@ -101,16 +101,23 @@ Each message is a JSON object. The first message of a context specifies the tran
 | **flush**                     | Generate everything received so far now, without waiting for more text. Answered with a [flush done event](#flush-done-event) once that audio has been sent.                                                                                                                                                                                                                                        | `boolean` | ❌ No            |
 | **cancel**                    | Stop the context. Send it with only `context_id`.                                                                                                                                                                                                                                                                                                                                                   | `boolean` | ❌ No            |
 | **max_buffer_delay_ms**       | How long the model waits for more text before speaking an unfinished fragment. Text that completes a sentence is spoken right away. `0` to `5000`. Defaults to 3000.                                                                                                                                                                                                                                | `int`     | ❌ No            |
-| **voice**                     | Matches the `voice` field of the response streaming endpoint. Only **mode = `id`** is supported. Example: `{ "mode": "id", "id": "voice_123" }`                                                                                                                                                                                                                                                     | `object`  | ✅ First message |
-| **output_format**             | Matches the `output_format` field of the response streaming endpoint. Only `raw` is supported.                                                                                                                                                                                                                                                                                                      | `object`  | ✅ First message |
-| **language**                  | The language code of the transcript text. Supports the same codes as the response streaming endpoint.                                                                                                                                                                                                                                                                                               | `string`  | ❌ No            |
-| **generation_config**         | Optional configuration object matching the API schema: [https://docs.cartesia.ai/api-reference/tts/sse#body-generation-config](https://docs.cartesia.ai/api-reference/tts/sse#body-generation-config)                                                                                                                                                                                               | `object`  | ❌ No            |
-| **add_timestamps**            | Whether to include word-level timestamps in the output.                                                                                                                                                                                                                                                                                                                                             | `boolean` | ❌ No            |
+| **voice** | Matches the `voice` field of the response streaming endpoint. Only **mode = `id`** is supported. Example: `{ "mode": "id", "id": "voice_123" }` | `object` | ✅ Yes, except on a cancel |
+| **output_format** | Matches the `output_format` field of the response streaming endpoint. Only `raw` is supported. | `object` | ✅ Yes, except on a cancel |
+| **language** | The language code of the transcript text. Supports the same codes as the response streaming endpoint. | `string` | ❌ No |
+| **locale** | An alternative to `language` that accepts the same codes. Send one or the other, not both. | `string` | ❌ No |
+| **model_id** | The model to use. If you send it, it must name the model the endpoint serves, such as `sonic-3.6`. | `string` | ❌ No |
+| **accent** | An accent catalog ID, such as `standard-italian`. A display name such as `Standard Italian` returns a 400 with the ID to use. | `string` | ❌ No |
+| **normalization** | How the text is normalized before it is spoken: `auto` (the default), `off`, or a language or locale code such as `en-IN`. See [text normalization](https://docs.cartesia.ai/build-with-cartesia/capability-guides/text-normalization). | `string` | ❌ No |
+| **generation_config** | Optional configuration object matching the API schema: [https://docs.cartesia.ai/api-reference/tts/sse#body-generation-config](https://docs.cartesia.ai/api-reference/tts/sse#body-generation-config). `speed` must be between 0.6 and 1.5, and `volume` between 0.5 and 2.0. | `object` | ❌ No |
+| **add_timestamps** | Whether to include word-level timestamps in the output. | `boolean` | ❌ No |
+| **add_phoneme_timestamps** | Whether to include phoneme-level timestamps in the output. Not supported for `ar`, `he`, `th` or `tl`; requesting them for those languages returns a 400. | `boolean` | ❌ No |
 | **use_normalized_timestamps** | Whether word timestamps should refer to the normalized text the model spoke rather than the text you sent.                                                                                                                                                                                                                                                                                          | `boolean` | ❌ No            |
 | **pronunciation_map**         | A dictionary mapping words or phrases to plain-text pronunciations. See [Pronunciation Dictionary](./README.md#pronunciation-dictionary).                                                                                                                                                                                                                                                           | `object`  | ❌ No            |
 
 
-`output_format`, `add_timestamps`, `use_normalized_timestamps` and `pronunciation_map` are fixed by the first message of a context. Start a new context to change them.
+`output_format`, `add_timestamps`, `add_phoneme_timestamps`, `use_normalized_timestamps` and `pronunciation_map` are fixed by the first message of a context. A later message that changes one of them returns a 400. Start a new context to change them.
+
+Any field not listed above returns a 400.
 
 `include_history` and `history` are not accepted. They carry continuity between separate response streaming requests; a context already does that across its messages.
 
@@ -145,7 +152,16 @@ More text on the same context:
 {
     "context_id": "call-42-turn-3",
     "transcript": "I found your order, ",
-    "continue": true
+    "continue": true,
+    "voice": {
+        "mode": "id",
+        "id": "bf0a246a-8642-498a-9950-80c35e9276b5"
+    },
+    "output_format": {
+        "container": "raw",
+        "sample_rate": 44100,
+        "encoding": "pcm_s16le"
+    }
 }
 ```
 
@@ -155,7 +171,16 @@ The last message of the context:
 {
     "context_id": "call-42-turn-3",
     "transcript": "and it shipped this morning.",
-    "continue": false
+    "continue": false,
+    "voice": {
+        "mode": "id",
+        "id": "bf0a246a-8642-498a-9950-80c35e9276b5"
+    },
+    "output_format": {
+        "container": "raw",
+        "sample_rate": 44100,
+        "encoding": "pcm_s16le"
+    }
 }
 ```
 
@@ -220,6 +245,19 @@ A **timestamp event** provides word timings, when `add_timestamps` is set.
 | **word_timestamps** | Three lists of equal length: `words`, and the `start` and `end` time of each word in seconds from the start of the context's audio. | `dict<string, any>` | ✅ Yes        |
 
 
+##### Phoneme Timestamp Event
+
+A **phoneme timestamp event** provides phoneme timings, when `add_phoneme_timestamps` is set.
+
+| **Parameter** | **Description** | **Type** | **Required** |
+| --- | --- | --- | --- |
+| **type** | The response type. Always `"phoneme_timestamps"`. | `string` | ✅ Yes |
+| **context_id** | The context these timestamps belong to. | `string` | ✅ Yes |
+| **status_code** | Status code of the event. `206` for phoneme timestamp events. | `int` | ✅ Yes |
+| **done** | Always `false`. | `bool` | ✅ Yes |
+| **phoneme_timestamps** | Three lists of equal length: `phonemes`, and the `start` and `end` time of each phoneme in seconds. | `dict<string, any>` | ✅ Yes |
+
+
 ##### Flush Done Event
 
 A **flush done event** signals that all audio for one flush has been sent.
@@ -268,7 +306,7 @@ A context that sends two messages, with a flush after the first, produces the fo
 
 The endpoint bills by character at the same rate as the response streaming endpoint (see [Usage and Billing](./README.md#usage-and-billing) in the README). One inference unit is 1,000 characters, and units are fractional, so 112 characters is 0.112 units.
 
-To track usage yourself, add up `characters_billed` across the [usage events](#usage-event) you receive and divide by 1,000:
+To track usage yourself, add up `characters_billed` across the [usage events](#usage-event) you receive. To compare against your AWS Marketplace bill, divide by 1,000 to get inference units:
 
 ```python
 characters_billed = 0
@@ -308,7 +346,7 @@ If an error occurs on a context, the endpoint sends back an error event. An erro
 
 #### 400 Errors
 
-A 400 error indicates that your message is not of the correct format: an unknown field, a first message without `voice` or `output_format`, a fixed field changed mid-context, or a message that is not JSON. You may see more details in the `error` field.
+A 400 error indicates that your message is not valid: an unknown field, a message other than a cancel without `voice` or `output_format`, a value outside the limits in [Input Parameters](#input-parameters), a fixed field changed mid-context, or a message that is not JSON. You may see more details in the `error` field.
 
 #### 404 Errors
 
